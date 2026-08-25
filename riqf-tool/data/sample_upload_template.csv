@@ -1,0 +1,2 @@
+organization,industry,year,downtime_hours,recovery_cost_usd,financial_loss_total_usd,records_leaked,data_sensitivity_level,backup_status,network_segmentation,cybersecurity_maturity_nist,incident_severity,notes
+Example Manufacturing Co,Manufacturing,2025,96,3500000,8000000,12000,Medium,Partial,Partial,2,High,Replace this row with your own incident data - column names are matched leniently (e.g. "Downtime (Hours)" or "Recovery Cost" both work).

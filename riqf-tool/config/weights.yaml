@@ -1,0 +1,151 @@
+# RIQF weight configuration.
+#
+# alpha (Production Loss Ratio, USD/hour) and beta (Exfiltration Weight, USD/record)
+# are the two coefficients in: ImpactScore = (TTR x alpha) + (L x beta) + RC
+#
+# These are NOT directly observable — every value below is derived from public data
+# in data/processed/incidents.csv and data/sources.csv, with the derivation method
+# stated explicitly. Nothing here is a silent invention. Values are editable by the
+# user in the Assessment page (Advanced section) with the source shown as a tooltip.
+#
+# ACADEMIC DECISION POINT: confirm this derivation approach against your dissertation's
+# Chapter 3 Methodology before treating these numbers as final for submission.
+
+alpha:
+  # Global fallback used when an industry has no dedicated estimate below.
+  global_default_usd_per_hour: 350000
+  global_default_derivation_note: >
+    = MGM Resorts' directly-reported ~$8.4M/day (see Hospitality-Gaming below),
+    the only alpha value in this table that is a directly-cited rate rather than
+    one implied by dividing an incident's own total cost by its own downtime
+    (see the "double-counting" note below for why those implied values were
+    removed). Used when industry is unknown or was removed due to double-counting
+    (Manufacturing, Healthcare, Automotive-IT Services). Treat as an
+    order-of-magnitude default, not a calibrated per-industry estimate.
+
+  by_industry:
+    Food & Agriculture:
+      value_usd_per_hour: 7420000
+      derivation_method: "company_annual_revenue / hours_in_year"
+      derivation_note: >
+        JBS N.V. 2021 total company revenue ~$65bn / 8,760 hours = ~$7.42M/hour.
+        LIMITATION: this is a whole-company proxy, not scoped to the ~5 plants that
+        were actually shut down for the JBS incident — likely a substantial
+        overestimate of the marginal hourly loss from that specific outage. Refine
+        with segment-level (e.g. JBS USA) revenue figures before final submission if
+        a more defensible figure is needed.
+      source_citation_key: MarketScreener2021
+
+    Energy:
+      value_usd_per_hour: 148400
+      derivation_method: "company_annual_revenue / hours_in_year"
+      derivation_note: >
+        Colonial Pipeline 2020 annual revenue ~$1.3bn (INL CyOTE case study;
+        Fordham IBECC executive summary) / 8,760 hours = ~$148,400/hour.
+        Consistent with the JBS methodology (annual revenue / hours_in_year).
+        LIMITATION: this is Colonial Pipeline's own revenue rate, not the broader
+        economic impact of the outage (Cybereason estimated the economy-wide cost
+        at ~$420M/day — fuel shortages, panic buying, airline disruptions — which
+        is orders of magnitude larger). The alpha represents the organisation's
+        own marginal production loss per hour of downtime, not the societal cost.
+        NOTE: Colonial Pipeline's $1.3bn revenue is notably lower than the
+        global default ($350K/hr from MGM's $8.4M/day), so this industry-specific
+        alpha actually REDUCES Colonial Pipeline's ImpactScore versus the
+        global-default fallback.
+      source_citation_key: INLCyOTEColonial2021
+
+    Hospitality-Gaming:
+      value_usd_per_hour: 350000
+      derivation_method: "directly_reported_daily_rate / 24"
+      derivation_note: >
+        MGM Resorts publicly reported ~$8.4M/day in lost revenue during its 2023
+        outage. This is the strongest-evidenced alpha value in the dataset (a
+        directly reported hourly-scale rate, not an implied one) — mark Verified.
+      source_citation_key: TechTargetMGM2023
+
+    Manufacturing:
+      value_usd_per_hour: null
+      derivation_method: "REMOVED_double_counting"
+      derivation_note: >
+        REMOVED after testing exposed a double-counting bug: this was originally
+        set to $148,809/hour, implied by dividing Norsk Hydro's own $75M total
+        incident cost by its own 504-hour downtime. Applying that alpha back to
+        Norsk Hydro's own downtime reproduces ~$75M via the TTR term ALONE, and
+        recovery_cost_usd (also $75M, since only one aggregate "cost of
+        incident" figure was published, not a TTR-loss/RC breakdown) is then
+        added on top — silently doubling Norsk Hydro's ImpactScore to ~$150M
+        against a real reported cost of $75M. Falls back to
+        global_default_usd_per_hour until an alpha figure can be sourced
+        independently of any one incident's own already-counted recovery cost.
+      source_citation_key: null
+
+    Healthcare:
+      value_usd_per_hour: null
+      derivation_method: "REMOVED_double_counting"
+      derivation_note: >
+        REMOVED after testing exposed a double-counting bug: this was originally
+        set to $1,706,250/hour, implied by dividing Change Healthcare's own
+        $2.457bn total cost by its own 1,440-hour downtime — the same failure
+        mode as Manufacturing/Norsk Hydro above (TTR term reproduces ~$2.457bn,
+        recovery_cost_usd adds the same figure again, ~doubling Change
+        Healthcare's own ImpactScore). It also badly distorted OTHER Healthcare
+        rows: applied to HSE Ireland's 3,120-hour downtime it produced a ~$5.3bn
+        TTR term alone, vs. HSE's own real reported total cost of ~$100M (a 53x
+        overstatement) — a private US claims-processor's revenue-loss rate is
+        not transferable to a public national health service. Falls back to
+        global_default_usd_per_hour until per-incident alpha figures are sourced
+        independently of each incident's own recovery cost.
+      source_citation_key: null
+
+    Automotive-IT Services:
+      value_usd_per_hour: null
+      derivation_method: "REMOVED_double_counting"
+      derivation_note: >
+        REMOVED after testing exposed a double-counting bug: this was originally
+        set to $2,604,167/hour, implied by dividing CDK Global's ~$1bn aggregate
+        dealer-ecosystem loss (Anderson Economic Group estimate — explicitly NOT
+        CDK's own P&L) by its own 384-hour downtime. Applying that back to CDK's
+        own downtime reproduces ~$1bn via the TTR term alone, on top of which
+        recovery_cost_usd ($25M ransom) is added — using an industry-wide
+        ecosystem loss as a single company's per-hour production-loss rate
+        overstates CDK's own attributable ImpactScore substantially. Falls back
+        to global_default_usd_per_hour until a CDK-specific (not ecosystem-wide)
+        revenue-loss figure is sourced.
+      source_citation_key: null
+
+beta:
+  default_usd_per_record: 150
+  derivation_method: "industry_benchmark"
+  derivation_note: >
+    IBM Cost of a Data Breach Report 2024: global average cost per compromised
+    record = $150 (9% up on 2023). Used as the default Exfiltration Weight in the
+    absence of an incident-specific per-record cost figure (none of the 7 case
+    studies published one directly).
+  source_citation_key: IBMCostOfBreach2024
+
+leakage_scaling:
+  # method options: raw_count | log_scale | sensitivity_weighted
+  method: sensitivity_weighted
+  sensitivity_multipliers:
+    None: 0
+    Low: 0.5
+    Medium: 1.0
+    High: 1.5
+    Critical: 2.0
+  justification_note: >
+    ACADEMIC DECISION POINT. A naive records_leaked x beta is linear: at
+    Change Healthcare's scale (190M records x $150/record) that alone produces
+    ~$28.5bn — an order of magnitude above the incident's entire reported $2.457bn
+    cost. sensitivity_weighted therefore uses sqrt(records_leaked) x beta x
+    sensitivity_multiplier: square-root damping reflects that marginal harm per
+    additional record falls off at scale, consistent with IBM's own Cost of a Data
+    Breach findings that mega-breaches (50M+ records) have a materially LOWER
+    average cost-per-record than smaller breaches (economies of scale in
+    remediation) — cite that finding explicitly in Methodology rather than
+    presenting the damping choice as arbitrary. The qualitative sensitivity
+    multiplier (0-2x) still lets data type/criticality move the figure up or down
+    independently of raw volume, echoing FAIR-style qualitative impact scaling
+    already discussed in the dissertation's literature review (Freudiger & Moore,
+    2022, cited on the poster). log_scale is provided as a more aggressive
+    alternative damping function if a reviewer prefers a purely mathematical
+    approach over sqrt + a qualitative multiplier.

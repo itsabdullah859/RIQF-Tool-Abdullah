@@ -1,0 +1,61 @@
+# Risk classification configuration.
+#
+# ACADEMIC DECISION POINT: how ImpactScore maps to a Low/Medium/High/Critical risk
+# category is a methodological choice you must be able to justify (Requirements.docx
+# Step 33 viva prep explicitly expects "why these thresholds?"-style questions).
+# Two methods are implemented; neither is silently treated as "correct":
+#
+# 1. quartile  — bands computed DYNAMICALLY at runtime from the ImpactScore
+#    distribution of data/processed/incidents.csv (Low < Q1, Medium Q1-Median,
+#    High Median-Q3, Critical > Q3). Statistically grounded in the actual case-study
+#    sample, but only meaningful for comparing against those named cases, and must be
+#    recomputed whenever the dataset changes (riqf/classifier.py does this
+#    automatically — no cut points are hardcoded here on purpose, to avoid the config
+#    going stale).
+# 2. normalized — the raw USD ImpactScore is log-scaled then min-max normalized to
+#    0-100 against a fixed reference range (below), then fixed bands are applied.
+#    Used as the default for the open-ended Assessment page, because a quartile
+#    approach breaks for a custom what-if incident that falls outside the historical
+#    7-row range entirely.
+#
+# Default method used by each page is set per-page in the Streamlit code, not here;
+# this file only configures the normalized method's parameters.
+
+default_method: normalized
+
+normalized:
+  log_scale: true
+  # Reference range for min-max normalization, in raw USD ImpactScore terms.
+  # Chosen from the current dataset's observed min/max (see data/processed/incidents.csv)
+  # with headroom added on both ends so a custom incident can exceed the historical
+  # range without erroring. RECOMPUTE if the dataset's scale changes materially.
+  reference_range_usd:
+    min: 1000000        # $1M floor (below the smallest observed case, Colonial Pipeline)
+    max: 5000000000      # $5bn ceiling (headroom above Change Healthcare, the largest observed case)
+  bands:
+    - label: Low
+      max_score: 25
+    - label: Medium
+      max_score: 50
+    - label: High
+      max_score: 75
+    - label: Critical
+      max_score: 100
+  derivation_note: >
+    Reference range and 25/50/75/100 cut points are a fixed, illustrative scale
+    chosen to span the dataset's observed order-of-magnitude spread ($4.4M Colonial
+    Pipeline to $2.46bn Change Healthcare) with headroom. This is a self-defined
+    scale, not derived from an external standard — state this explicitly if
+    challenged in the viva, and consider whether the dissertation's literature
+    review (e.g. FAIR-style qualitative risk bands) offers a citable precedent to
+    align these cut points with instead of a bare log/min-max split.
+
+quartile:
+  # No cut points stored here — riqf/classifier.py computes Q1/Median/Q3 live from
+  # data/processed/incidents.csv's calculated ImpactScore column each time it runs,
+  # so this section only carries method-level notes.
+  derivation_note: >
+    Quartile bands are recomputed at runtime, not hardcoded, so they never go stale
+    relative to the dataset. With only 7 case studies, quartile cut points are
+    sensitive to any single row changing — state this small-N caveat alongside any
+    quartile-based classification shown in the dashboard or dissertation.
